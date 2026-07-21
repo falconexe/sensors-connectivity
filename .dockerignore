@@ -1,0 +1,40 @@
+# Git
+.git/
+.gitignore
+.gitmodules
+.github/
+
+# Submodules — not used by the Python service
+airrohr-firmware-flasher/
+altruist-firmware/
+
+# Docs and tests are not needed in the production image
+docs/
+tests/
+
+# Local databases and runtime artifacts
+datalog.db
+*.db
+*.log
+
+# Local virtualenvs and caches
+.venv/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+
+# Docker files themselves
+Dockerfile
+docker-compose*.yml
+.dockerignore
+
+# Host config / secrets — must never be baked into the image
+config.json
+config.example.json
+.env
+.env.*
+
+# OS / editor noise
+.DS_Store
+.vscode/
+.idea/

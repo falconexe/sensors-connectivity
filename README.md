@@ -97,6 +97,32 @@ poetry run sensors_connectivity "path/to/your/config/file"
 
 Logs appear in your terminal (if `console` handler is set) and in `~/.logs`.
 
+### Docker
+
+The `docker` branch ships a `docker-compose.yml` that runs an IPFS daemon (with pubsub enabled) and the sensors-connectivity provider together. The app reads its JSON config from a bind-mounted `config.json`, so no secrets are baked into the image.
+
+```
+cp config.example.json config.json
+cp .env.example .env
+# edit config.json: set robonomics.ipfs_provider is already pointed at the
+# `ipfs` service ("/dns/ipfs/tcp/5001/http"); fill in datalog.suri, pinata keys, etc.
+docker compose up -d
+```
+
+Ports published to the host (overridable via `.env`):
+
+| Port | Service | Purpose |
+| --- | --- | --- |
+| `8001` | connectivity | HTTPStation — receives signed measurements |
+| `8000` | connectivity | Prometheus metrics |
+| `4001` | ipfs | swarm (p2p) |
+| `5001` | ipfs | HTTP API (bound to 127.0.0.1) |
+| `8080` | ipfs | gateway (bound to 127.0.0.1) |
+
+Persistent state lives in named volumes: `ipfs-data`, `ipfs-staging`, `connectivity-data` (sqlite DBs at `/data`), `connectivity-logs` (rotating logs at `/home/connectivity/.logs`).
+
+Prebuilt image: `ghcr.io/falconexe/sensors-connectivity:latest`. To rebuild locally instead of pulling, run `docker compose build`.
+
 ## Development
 
 Test the module with an HTTP station:

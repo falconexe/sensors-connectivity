@@ -1,0 +1,73 @@
+# Sensors Connectivity — Docker Compose stack.
+#
+# Brings up an IPFS daemon (with pubsub) and the sensors-connectivity provider
+# node. Configuration is supplied via ./config.json (bind-mounted read-only).
+#
+# Quick start:
+#   cp config.example.json config.json
+#   cp .env.example .env
+#   # edit config.json (set datalog.suri, pinata keys, etc.)
+#   docker compose up -d
+#
+services:
+  ipfs:
+    image: ipfs/kubo:latest
+    container_name: sensors-ipfs
+    restart: unless-stopped
+    command: ["daemon", "--enable-pubsub-experiment"]
+    ports:
+      # Swarm (p2p) — expose if you want this node to peer with the public network.
+      - "${IPFS_SWARM_PORT:-4001}:4001"
+      - "${IPFS_SWARM_PORT:-4001}:4001/udp"
+      # API + gateway — bind to localhost only; the connectivity container
+      # reaches IPFS over the internal `app-network` via the `ipfs` DNS name.
+      - "127.0.0.1:${IPFS_API_PORT:-5001}:5001"
+      - "127.0.0.1:${IPFS_GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ipfs-data:/data/ipfs
+      - ipfs-staging:/export
+    healthcheck:
+      # `ipfs swarm peers` requires a running daemon and returns a non-zero
+      # exit code while the daemon is still starting up.
+      test: ["CMD", "ipfs", "swarm", "peers"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - app-network
+
+  connectivity:
+    image: ghcr.io/falconexe/sensors-connectivity:${IMAGE_TAG:-latest}
+    container_name: sensors-connectivity
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      ipfs:
+        condition: service_healthy
+    ports:
+      # HTTPStation — receives signed measurements from Altruist / other sensors.
+      - "${HTTP_PORT:-8001}:8001"
+      # Prometheus metrics endpoint.
+      - "${METRICS_PORT:-8000}:8000"
+    volumes:
+      # JSON config (see config.example.json). Keep it read-only.
+      - ./config.json:/app/config.json:ro
+      # Persistent state: datalog/ipfs sqlite databases.
+      - connectivity-data:/data
+      # Rotating log files (connectivity/config/logging.py writes to $HOME/.logs).
+      - connectivity-logs:/home/connectivity/.logs
+    networks:
+      - app-network
+
+volumes:
+  ipfs-data:
+  ipfs-staging:
+  connectivity-data:
+  connectivity-logs:
+
+networks:
+  app-network:
+    driver: bridge

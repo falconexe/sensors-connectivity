@@ -12,3 +12,7 @@ venv/
 .vscode/*
 logs/
 poetry.lock
+
+# Docker runtime files (may contain secrets — never commit)
+config.json
+.env
